@@ -233,6 +233,17 @@ func guessVersion(clientVersion int) (*version.Version, error) {
 	return nil, fmt.Errorf("could not determine appliance version with client version %d", clientVersion)
 }
 
+func negotiateVersion(min, max int) (int, error) {
+	v := max
+	if v > LatestSupportedVersion {
+		v = LatestSupportedVersion
+	}
+	if v < min || v < MinimumSupportedVersion {
+		return 0, fmt.Errorf("no common API version: controller supports %d-%d, this provider supports %d-%d", min, max, MinimumSupportedVersion, LatestSupportedVersion)
+	}
+	return v, nil
+}
+
 // GetToken makes first login and initiate the client towards the controller.
 // this is always the first request made
 func (c *Client) GetToken() (string, error) {
@@ -264,13 +275,19 @@ func (c *Client) GetToken() (string, error) {
 			fmt.Sprintf("application/vnd.appgate.peer-v%d+json", 5),
 		))
 		if errors.As(err, &minMaxErr) {
-			log.Printf("[DEBUG] retrieved client version %d to use from login error response", minMaxErr.Max)
-			cfg.Version = int(minMaxErr.Max)
+			v, err := negotiateVersion(int(minMaxErr.Min), int(minMaxErr.Max))
+			if err != nil {
+				return "", err
+			}
+			log.Printf("[DEBUG] negotiated client version %d", v)
+			cfg.Version = v
 		} else {
 			log.Printf("[DEBUG] could not compute client version API support, fallback %d", DefaultClientVersion)
 			cfg.Version = DefaultClientVersion
 		}
-		c.API.GetConfig().DefaultHeader["Accept"] = fmt.Sprintf("application/vnd.appgate.peer-v%d+json", cfg.Version)
+		accept := fmt.Sprintf("application/vnd.appgate.peer-v%d+json", cfg.Version)
+		c.API.GetConfig().DefaultHeader["Accept"] = accept
+		c.OldAPI.GetConfig().DefaultHeader["Accept"] = accept
 	}
 	currentVersion, err := guessVersion(cfg.Version)
 	if err != nil {

@@ -30,6 +30,9 @@ const (
 	// it is not recommended to change this value.
 	DefaultClientVersion    = Version22
 	MinimumSupportedVersion = Version18
+	// LatestSupportedVersion is the newest API version this provider is built against.
+	// Version negotiation never selects a version above it.
+	LatestSupportedVersion = Version24
 )
 
 var (
