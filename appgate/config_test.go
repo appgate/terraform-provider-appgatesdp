@@ -466,3 +466,29 @@ func TestConfigValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestNegotiateVersion(t *testing.T) {
+	tests := []struct {
+		name     string
+		min, max int
+		want     int
+		wantErr  bool
+	}{
+		{name: "controller newer than provider (SDP 7.0)", min: 21, max: 25, want: LatestSupportedVersion},
+		{name: "controller matches provider (SDP 6.7)", min: 21, max: 24, want: 24},
+		{name: "controller older than provider (SDP 6.5)", min: 18, max: 22, want: 22},
+		{name: "controller too new, no overlap", min: 25, max: 26, wantErr: true},
+		{name: "controller too old, no overlap", min: 13, max: 17, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := negotiateVersion(tt.min, tt.max)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("negotiateVersion(%d, %d) err = %v, wantErr %v", tt.min, tt.max, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("negotiateVersion(%d, %d) = %d, want %d", tt.min, tt.max, got, tt.want)
+			}
+		})
+	}
+}
