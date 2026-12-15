@@ -1456,14 +1456,13 @@ func readSiteNameResolutionFromConfig(currentVersion *version.Version, nameresol
 			}
 			result.SetGcpResolvers(gcpResolvers)
 		}
-		if v, ok := raw["dns_forwarding"]; ok {
+		if v, ok := raw["dns_forwarding"]; ok && v.(*schema.Set).Len() > 0 {
 			dnsForwardingResolvers, err := readDNSForwardingResolversFromConfig(currentVersion, v.(*schema.Set).List())
 			if err != nil {
 				return result, err
 			}
-			if len(dnsForwardingResolvers.GetDnsServers()) > 0 {
-				result.SetDnsForwarding(dnsForwardingResolvers)
-			}
+			// Send it even with empty dns_servers: a missing block makes the controller reset it with a new random site_ipv4.
+			result.SetDnsForwarding(dnsForwardingResolvers)
 		}
 		if currentVersion.GreaterThanOrEqual(Appliance61Version) {
 			if v, ok := raw["illumio_resolvers"]; ok {
